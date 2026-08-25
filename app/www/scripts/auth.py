@@ -50,7 +50,6 @@ def register(body, meta=None):
         log_event(
             "register_success",
             email=email,
-            password=password,
             ip=meta.get("ip"),
             user_agent=meta.get("user_agent"),
         )
@@ -82,7 +81,6 @@ def login(body, meta=None):
         log_event(
             "login_attempt",
             email=email,
-            password=password,
             success=success,
             ip=meta.get("ip"),
             user_agent=meta.get("user_agent"),
@@ -92,7 +90,6 @@ def login(body, meta=None):
             log_event(
                 "admin_login_success",
                 email=email,
-                password=password,
                 ip=meta.get("ip"),
                 user_agent=meta.get("user_agent"),
             )
