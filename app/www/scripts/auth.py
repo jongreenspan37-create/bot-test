@@ -3,15 +3,15 @@ import psycopg2
 from connection import get_connection
 from logger import log_event
 
-MAX_USERS = 50
+MAX_USERS = 10_000
 
 
 def register(body, meta=None):
     meta = meta or {}
-    if not body or not body.get("email") or not body.get("password"):
-        return {"status": "error", "detail": "email and password are required"}
+    if not body or not body.get("username") or not body.get("password"):
+        return {"status": "error", "detail": "username and password are required"}
 
-    email = body["email"]
+    username = body["username"]
     password = body["password"]
 
     conn = None
@@ -25,7 +25,7 @@ def register(body, meta=None):
         if count >= MAX_USERS:
             log_event(
                 "register_rejected_cap",
-                email=email,
+                username=username,
                 ip=meta.get("ip"),
                 user_agent=meta.get("user_agent"),
             )
@@ -33,23 +33,23 @@ def register(body, meta=None):
 
         try:
             cur.execute(
-                "INSERT INTO users (email, password) VALUES (%s, %s);",
-                (email, password),
+                "INSERT INTO users (username, password) VALUES (%s, %s);",
+                (username, password),
             )
             conn.commit()
         except psycopg2.errors.UniqueViolation:
             conn.rollback()
             log_event(
                 "register_duplicate",
-                email=email,
+                username=username,
                 ip=meta.get("ip"),
                 user_agent=meta.get("user_agent"),
             )
-            return {"status": "error", "detail": "email already registered"}
+            return {"status": "error", "detail": "username already registered"}
 
         log_event(
             "register_success",
-            email=email,
+            username=username,
             ip=meta.get("ip"),
             user_agent=meta.get("user_agent"),
         )
@@ -63,10 +63,10 @@ def register(body, meta=None):
 
 def login(body, meta=None):
     meta = meta or {}
-    if not body or not body.get("email") or not body.get("password"):
-        return {"status": "error", "detail": "email and password are required"}
+    if not body or not body.get("username") or not body.get("password"):
+        return {"status": "error", "detail": "username and password are required"}
 
-    email = body["email"]
+    username = body["username"]
     password = body["password"]
 
     conn = None
@@ -74,22 +74,22 @@ def login(body, meta=None):
     try:
         conn = get_connection()
         cur = conn.cursor()
-        cur.execute("SELECT password FROM users WHERE email = %s;", (email,))
+        cur.execute("SELECT password FROM users WHERE username = %s;", (username,))
         row = cur.fetchone()
         success = row is not None and row[0] == password
 
         log_event(
             "login_attempt",
-            email=email,
+            username=username,
             success=success,
             ip=meta.get("ip"),
             user_agent=meta.get("user_agent"),
         )
 
-        if success and email == "admin@admin.com":
+        if success and username == "admin":
             log_event(
                 "admin_login_success",
-                email=email,
+                username=username,
                 ip=meta.get("ip"),
                 user_agent=meta.get("user_agent"),
             )

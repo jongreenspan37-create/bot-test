@@ -2,6 +2,7 @@ import json
 import mimetypes
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs
 
 import router
 from logger import log_event
@@ -33,15 +34,34 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(413, {"error": "request body too large"})
             return
         raw = self.rfile.read(length) if length else b""
-        body = None
+
         if raw:
-            try:
-                body = json.loads(raw)
-            except json.JSONDecodeError:
-                self.send_json(400, {"error": "invalid JSON body"})
+            body = self.parse_body(raw)
+            if body is None:
+                self.send_json(400, {"error": "could not parse request body"})
                 return
+        else:
+            body = None
 
         self.handle_route(body)
+
+    def parse_body(self, raw):
+        """Accept a JSON body or an HTML-form (urlencoded) body so a browser
+        form post and an API client both reach the same route handlers.
+        Returns a dict, or None if nothing usable could be parsed."""
+        ctype = self.headers.get("Content-Type", "").split(";")[0].strip().lower()
+        if ctype in ("application/json", ""):
+            try:
+                data = json.loads(raw)
+                if isinstance(data, dict):
+                    return data
+            except json.JSONDecodeError:
+                pass
+        # urlencoded form post -- also the fallback when a client mislabels
+        parsed = parse_qs(raw.decode("utf-8", "replace"))
+        if parsed:
+            return {k: v[0] for k, v in parsed.items()}
+        return None
 
     def handle_route(self, body):
         meta = {"ip": self.client_ip(), "user_agent": self.headers.get("User-Agent", "")}
